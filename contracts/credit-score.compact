@@ -1,0 +1,10 @@
+pragma language_version 0.29;
+import CompactStandardLibrary;
+// Private witness: actual score, known only to prover, supplied from
+// private state. Never published, never on-chain.
+witness getRepaymentScore(): Uint<16>;
+// Public ledger state: only the boolean verdict.
+export ledger creditworthy: Boolean;
+export circuit checkCreditworthiness(threshold: Uint<16>): [] {
+  creditworthy = disclose(getRepaymentScore() >= threshold);
+}
