@@ -1,0 +1,101 @@
+HEADLESS DEPLOY - PRIVATE CREDIT SCORE (no browser wallet)
+==========================================================
+
+What this is
+------------
+A Node script that deploys the private credit score contract to Midnight
+Preview and runs the threshold check, without Lace or any browser wallet.
+It exists so a wallet sync failure ("Syncing / Check failed") can never
+block the deploy again. Proving still uses your local proof server.
+
+Your seed/mnemonic is read only from an environment variable on your PC.
+The script never prints it, never writes it to disk, and it must never be
+committed to git or pasted into chat.
+
+Before you start
+----------------
+1. Node 22 or newer, and this repo checked out on the branch with
+   scripts/deploy-headless.ts.
+2. Proof server 9.0.2 running locally:
+     docker run -d --name proof-server -p 127.0.0.1:6300:6300 midnightntwrk/proof-server:9.0.2
+     curl http://127.0.0.1:6300/version
+   Success looks like: 9.0.2
+3. A Preview wallet funded with tNIGHT and showing a DUST balance.
+   Faucet: https://midnight-tmnight-preview.nethermind.dev/
+   Register the tNIGHT for DUST generation in 1AM or Lace and wait for
+   DUST to accumulate. Fees are paid in DUST; with 0 DUST the script stops
+   before sending anything.
+4. The seed or mnemonic for that funded wallet. Use a testnet-only wallet,
+   never a wallet holding real funds.
+
+Step 1 - install
+----------------
+  npm install
+
+Step 2 - dry run (sends nothing)
+--------------------------------
+Set the secret in your terminal only. PowerShell:
+  $env:MIDNIGHT_SEED = "<your 64-character hex seed>"
+or with a mnemonic instead (set only one of the two):
+  $env:MIDNIGHT_MNEMONIC = "<your 12 or 24 words>"
+
+Bash:
+  export MIDNIGHT_SEED="<your 64-character hex seed>"
+
+Then:
+  npm run deploy:check
+
+Success looks like:
+  Network: preview
+  indexer: reachable
+  proof server: reachable
+  Wallet unshielded address: mn_addr_preview1...
+  DUST balance: <a number above 0>
+  Dry run complete. Config, sync and balances checked; nothing sent.
+
+If DUST balance is 0, register tNIGHT for DUST in the wallet, wait, and
+run the check again. Syncing can take a minute; that is normal.
+
+Step 3 - deploy and check the threshold
+--------------------------------------
+  $env:PRIVATE_STATE_PASSWORD = "<16+ characters, your choice>"
+  npm run deploy:preview
+
+Optional settings (defaults in brackets):
+  CREDIT_SCORE      your private score        [750]
+  CREDIT_THRESHOLD  public threshold to prove [500]
+  CONTRACT_ADDRESS  join this contract instead of deploying a new one
+  MIDNIGHT_NETWORK  preview [default] or preprod
+  MIDNIGHT_PROOF_SERVER  proof server URL     [http://127.0.0.1:6300]
+
+Success looks like:
+  Deployed. Contract address: <64 hex characters>
+  checkCreditworthiness tx <tx id> - block <height>
+  Public result: creditworthy = true
+
+Copy the contract address. Only the true/false result is public; your
+score never leaves your PC.
+
+Step 4 - run it again without redeploying
+-----------------------------------------
+  $env:CONTRACT_ADDRESS = "<the address from step 3>"
+  npm run deploy:preview
+
+This rejoins the same contract and re-runs the threshold check. Keep the
+same PRIVATE_STATE_PASSWORD: it encrypts the private score store on your
+PC, and a different password cannot decrypt it.
+
+When you are done, clear the secret from the terminal:
+  PowerShell:  Remove-Item Env:MIDNIGHT_SEED
+  Bash:        unset MIDNIGHT_SEED
+
+Troubleshooting
+---------------
+- "DUST balance is 0": see step 2. Nothing was sent.
+- Proof server NOT reachable: start it (step "Before you start" 2) and
+  confirm curl prints 9.0.2.
+- Wallet sync timeout: check your connection and run again. Preview
+  indexer is https://indexer.preview.midnight.network - no token needed.
+- Wrong balance/address: the seed in the terminal is not the funded
+  wallet. The dry run prints the address so you can compare before
+  anything is sent.

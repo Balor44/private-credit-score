@@ -19,7 +19,8 @@
   },
   "include": [
     "src/**/*.ts",
-    "contracts/**/*.ts"
+    "contracts/**/*.ts",
+    "scripts/deploy-headless.ts"
   ],
   "exclude": [
     "legacy",
